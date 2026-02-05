@@ -1,0 +1,47 @@
+version: "3.9"
+
+services:
+  db:
+    image: mariadb:11
+    container_name: pufferpanel-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - pufferpanel_db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  pufferpanel:
+    image: pufferpanel/pufferpanel:latest
+    container_name: pufferpanel
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PUFFER_DOCKER_ENV: "true"
+      PUFFER_EMAIL_PROVIDER: smtp
+      PUFFER_WEB_HOST: 0.0.0.0
+      PUFFER_WEB_PORT: 8080
+      PUFFER_DAEMON_SFTP_HOST: 0.0.0.0
+      PUFFER_DAEMON_SFTP_PORT: 5657
+      PUFFER_DATABASE_DIALECT: mysql
+      PUFFER_DATABASE_URL: "${DB_USER}:${DB_PASSWORD}@tcp(db:3306)/${DB_NAME}?parseTime=true"
+      PUFFER_PANEL_REGISTRATIONENABLED: "false"
+    ports:
+      - "8080:8080"
+      - "5657:5657"
+    volumes:
+      - pufferpanel_data:/var/lib/pufferpanel
+      - /var/run/docker.sock:/var/run/docker.sock
+
+volumes:
+  pufferpanel_db:
+  pufferpanel_data:
